@@ -8,8 +8,17 @@ const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY,
 });
 
+// ---------------------------------------------------------------------------
+// Settings (tuned for Groq free tier: 8000 tokens per minute on this model)
+// ---------------------------------------------------------------------------
+const MODEL = "openai/gpt-oss-20b"; // swap to "openai/gpt-oss-120b" for better quality
+const MAX_CONTEXT_CHARS = 8000; // document text sent to the model
+const MAX_HISTORY_MESSAGES = 8; // recent messages sent to the model
+const MAX_HISTORY_CHARS = 1500; // cap per old message
+const MAX_OUTPUT_TOKENS = 2000; // reasoning + answer both count here
+
 // Smart truncation — keeps start and end of context
-const truncateContext = (text, maxChars = 12000) => {
+const truncateContext = (text, maxChars = MAX_CONTEXT_CHARS) => {
   if (!text || text.length <= maxChars) return text;
   const half = Math.floor(maxChars / 2);
   return (
@@ -25,6 +34,8 @@ const detectDocumentType = (context = "") => {
 
   const lines = context.split("\n").filter((l) => l.trim());
   const totalLines = lines.length;
+  if (totalLines === 0) return "unknown";
+
   const shortLines = lines.filter((l) => l.trim().length < 60).length;
   const shortLineRatio = shortLines / totalLines;
 
@@ -40,6 +51,35 @@ const detectUserIntent = (message = "") => {
     /explain|what is|what are|how does|how do|describe|tell me about|teach|summarize|define|elaborate|give me details|walk me through|help me understand|overview|introduction to/i;
 
   return learningPattern.test(message.trim()) ? "learning" : "qa";
+};
+
+// Turn a document_analysis payload into plain text for the model
+const formatDocumentMessage = (parsed = {}) =>
+  `
+[Document ${parsed.action === "created" ? "Uploaded" : "Added"}]
+Title: ${parsed.title || "Untitled"}
+Summary: ${parsed.summary || "No summary"}
+Files: ${(parsed.uploadedFiles || []).map((f) => f.name).join(", ") || "N/A"}
+`.trim();
+
+// Convert any stored message content into plain text
+const extractTextContent = (content) => {
+  if (!content) return "";
+
+  // Plain string (may be JSON for document messages)
+  if (typeof content === "string") {
+    try {
+      return formatDocumentMessage(JSON.parse(content));
+    } catch {
+      return content;
+    }
+  }
+
+  if (content.type === "text") return content.text || "";
+
+  if (content.type === "document_analysis") return formatDocumentMessage(content);
+
+  return "";
 };
 
 export const getChatMessages = async (req, res) => {
@@ -159,60 +199,30 @@ ${safeContext || "No document content available."}
       },
     ];
 
-    // Build message history — handle all content types
-    const recentMessages = chat.messages.slice(-20);
+    // Build message history — recent messages only, each capped in length
+    const recentMessages = chat.messages.slice(-MAX_HISTORY_MESSAGES);
 
     for (const msg of recentMessages) {
-      if (!msg.content) continue;
-
-      let textContent = "";
-
-      if (msg.content.type === "text") {
-        textContent = msg.content.text || "";
-      } else if (msg.content.type === "document_analysis") {
-        const parsed =
-          typeof msg.content === "string"
-            ? JSON.parse(msg.content)
-            : msg.content;
-
-        textContent = `
-[Document ${parsed.action === "created" ? "Uploaded" : "Added"}]
-Title: ${parsed.title || "Untitled"}
-Summary: ${parsed.summary || "No summary"}
-Files: ${(parsed.uploadedFiles || []).map((f) => f.name).join(", ") || "N/A"}
-        `.trim();
-      } else if (typeof msg.content === "string") {
-        try {
-          const parsed = JSON.parse(msg.content);
-          textContent = `
-[Document ${parsed.action === "created" ? "Uploaded" : "Added"}]
-Title: ${parsed.title || "Untitled"}
-Summary: ${parsed.summary || "No summary"}
-Files: ${(parsed.uploadedFiles || []).map((f) => f.name).join(", ") || "N/A"}
-          `.trim();
-        } catch {
-          textContent = msg.content;
-        }
-      }
+      const textContent = extractTextContent(msg.content);
 
       if (textContent.trim()) {
         groqMessages.push({
           role: msg.role,
-          content: textContent,
+          content: textContent.slice(0, MAX_HISTORY_CHARS),
         });
       }
     }
 
-const completion = await groq.chat.completions.create({
-  model: "openai/gpt-oss-20b", // was "llama-3.1-8b-instant"
-  messages: groqMessages,
-  temperature: isTutorMode ? 0.5 : 0.3,
-  max_tokens: 4096,            // raised from 2048, see below
-  reasoning_effort: "low",     // keeps the model's thinking short
-});
+    const completion = await groq.chat.completions.create({
+      model: MODEL,
+      messages: groqMessages,
+      temperature: isTutorMode ? 0.5 : 0.3, // slightly more expressive in tutor mode
+      max_tokens: MAX_OUTPUT_TOKENS,
+      reasoning_effort: "low", // keep the model's thinking short (gpt-oss models)
+    });
 
     const aiReply =
-      completion?.choices?.[0]?.message?.content ||
+      completion?.choices?.[0]?.message?.content?.trim() ||
       "I could not find this in your documents.";
 
     const assistantMessage = {
@@ -235,9 +245,15 @@ const completion = await groq.chat.completions.create({
     });
   } catch (error) {
     console.error("CHAT ERROR:", error);
-    return res.status(500).json({
+
+    // Groq rate limit / request too large → friendly message
+    const rateLimited = error?.status === 413 || error?.status === 429;
+
+    return res.status(rateLimited ? 429 : 500).json({
       success: false,
-      message: error.message,
+      message: rateLimited
+        ? "The AI is busy right now. Please try again in a few seconds."
+        : error.message,
     });
   }
 };
