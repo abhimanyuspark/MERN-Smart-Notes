@@ -203,12 +203,13 @@ Files: ${(parsed.uploadedFiles || []).map((f) => f.name).join(", ") || "N/A"}
       }
     }
 
-    const completion = await groq.chat.completions.create({
-      model: "llama-3.1-8b-instant",
-      messages: groqMessages,
-      temperature: isTutorMode ? 0.5 : 0.3, // slightly more expressive in tutor mode
-      max_tokens: 2048, // increased for detailed explanations
-    });
+const completion = await groq.chat.completions.create({
+  model: "openai/gpt-oss-20b", // was "llama-3.1-8b-instant"
+  messages: groqMessages,
+  temperature: isTutorMode ? 0.5 : 0.3,
+  max_tokens: 4096,            // raised from 2048, see below
+  reasoning_effort: "low",     // keeps the model's thinking short
+});
 
     const aiReply =
       completion?.choices?.[0]?.message?.content ||
