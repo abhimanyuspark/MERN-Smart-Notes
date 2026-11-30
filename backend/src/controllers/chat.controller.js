@@ -204,7 +204,7 @@ Files: ${(parsed.uploadedFiles || []).map((f) => f.name).join(", ") || "N/A"}
     }
 
     const completion = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+      model: "llama-3.1-8b-instant",
       messages: groqMessages,
       temperature: isTutorMode ? 0.5 : 0.3, // slightly more expressive in tutor mode
       max_tokens: 2048, // increased for detailed explanations
