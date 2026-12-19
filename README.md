@@ -1,29 +1,36 @@
-# 📝 MERN Smart Notes - AI-Powered Note Taking & Document Analysis
+# 📝 MERN Smart Notes - AI-Powered Note Taking & Interactive Quiz System
 
-An intelligent, full-stack MERN application that transforms uploaded PDFs and images into structured notes, AI-generated summaries, interactive Q&A chats, and auto-generated quizzes.
+An intelligent, full-stack MERN application that transforms uploaded PDFs and images into structured notes, AI-generated summaries, interactive Q&A chats, and persistent multiple-choice quizzes with attempt analytics.
 
 ---
 
 ## ✨ Key Features
 
-- 📄 **Document Upload & Text Extraction**:
+- 📄 **Document Upload & Multi-Format OCR**:
   - Extract readable text from **PDFs** using `pdf2json`.
   - Extract text from **Images** (JPEG/PNG) via Optical Character Recognition (OCR) using `tesseract.js`.
-  - Append new documents to existing notes dynamically.
+  - Append new documents or images to existing notes seamlessly.
 
 - 🤖 **AI Insights & Summarization**:
-  - Leverages Groq AI (`llama-3.3-70b-versatile`) to generate concise summaries, smart titles, and key questions from your uploaded documents.
+  - Automatically generates concise summaries, smart titles, and 5 suggested questions for every uploaded document set using **Groq AI**.
 
-- 💬 **Interactive AI Note Chat**:
-  - Chat directly with your notes and document context using an integrated AI assistant.
+- 💬 **Interactive AI Note Chat & Tutor Mode**:
+  - Context-aware chat with your notes.
+  - Automatically detects document types (e.g. syllabus/topic list vs detailed docs) and switches into **Tutor Mode** for clear, structured explanations.
 
-- 🎯 **AI Quiz Generation**:
-  - Auto-generate multiple-choice quizzes (MCQs) with detailed explanations, options, and hints based on your note contents.
+- 🎯 **Full Interactive Quiz System & Database Persistence**:
+  - **AI Quiz Generation**: Creates 10 multiple-choice questions (MCQs) with 4 options (A-D), explanations for each option, and hints.
+  - **Interactive Player**: Real-time answer feedback (`✓` Correct / `✕` Incorrect), option-level explanations, hints toggle, question progress, and final score percentage.
+  - **Database Storage**: Stores created quizzes (`Quiz` model) and attempt history (`QuizResult` model) in MongoDB.
+  - **Attempt Analytics**: Tracks total attempts (`attemptsCount`) and personal best (`highestScore`) for each quiz.
+
+- 🛡️ **Resilient AI Model Engine**:
+  - Built-in automatic candidate model fallback for Groq API (`openai/gpt-oss-20b`, `llama-3.3-70b-versatile`, `llama-3.1-8192`, `llama3-70b-8192`, `mixtral-8x7b-32768`).
 
 - 🔐 **Authentication & Security**:
-  - User Sign Up, Sign In, and Logout using JSON Web Tokens (JWT) stored safely in HTTP-only cookies.
+  - User Sign Up, Sign In, and Logout using JSON Web Tokens (JWT) stored in HTTP-only cookies.
   - Password hashing via `bcrypt`.
-  - Route protection across client and server.
+  - Protected API routes and client-side route guards.
 
 - 🎨 **Modern Responsive UI**:
   - Modern layout built with **React 19**, **Tailwind CSS v4**, and **DaisyUI**.
@@ -57,31 +64,42 @@ An intelligent, full-stack MERN application that transforms uploaded PDFs and im
 MERN-Smart-Notes/
 ├── backend/
 │   ├── src/
-│   │   ├── config/         # Database connection setup
+│   │   ├── config/         # Database connection setup (connectDB)
 │   │   ├── controllers/    # Auth, Note, Chat, Quiz logic
-│   │   ├── middlewares/    # Auth and Multer file upload middlewares
-│   │   ├── models/         # Mongoose schemas (User, Note, Media, Chat)
+│   │   ├── middlewares/    # Auth protection and Multer upload middlewares
+│   │   ├── models/         # User, Note, Media, Chat, Quiz, QuizResult schemas
 │   │   ├── routes/         # Express API routes
-│   │   ├── services/       # AI, OCR, PDF parser, and Media processing services
+│   │   ├── services/       # AI fallback engine, OCR, PDF parser, Quiz normalizer
 │   │   └── index.js        # Server entry point
-│   ├── uploads/            # Uploaded files storage
-│   ├── .env                # Environment variables
+│   ├── uploads/            # Local media file storage
+│   ├── .env                # Backend environment configuration
 │   └── package.json
 │
 ├── frontend/
 │   ├── src/
-│   │   ├── components/     # UI components and layout wrappers
-│   │   ├── pages/          # Application pages (Home, Login, Register, Note, Profile)
-│   │   ├── redux/          # Redux slices and store setup
-│   │   ├── utils/          # Axios instance and helpers
+│   │   ├── components/     # UI layout, NoteChat, NoteStudio, QuizModal, UploadModal
+│   │   ├── pages/          # Home, Login, Register, Note, Profile, Settings, NotFound
+│   │   ├── redux/          # Redux slices (auth, note, chat, quiz) & store setup
+│   │   ├── utils/          # Axios instance and error helpers
 │   │   ├── App.jsx         # App router configuration
-│   │   └── main.jsx        # App mounting entry point
+│   │   └── main.jsx        # App entry point
 │   ├── .env                # Frontend environment config
 │   ├── vite.config.js
 │   └── package.json
 │
 └── README.md
 ```
+
+---
+
+## 🗄️ Database Schemas
+
+- **`User`**: `name`, `email`, `password`, `role`, `avatar`, `isBlocked`
+- **`Note`**: `userId`, `title`, `summary`, `combinedText`, `suggestedQuestions`, `medias`, `chatId`
+- **`Media`**: `noteId`, `mediaType`, `fileName`, `mediaUrl`, `mimeType`, `fileSize`, `extractedText`
+- **`Chat`**: `noteId`, `userId`, `mediaIds`, `title`, `extractedContext`, `messages`
+- **`Quiz`**: `userId`, `noteId`, `title`, `questions` (options, correctAnswer, hint), `attemptsCount`, `highestScore`
+- **`QuizResult`**: `userId`, `quizId`, `noteId`, `score`, `totalQuestions`, `percentage`, `userAnswers`
 
 ---
 
@@ -117,10 +135,9 @@ PORT=3000
 MONGO_URL=your_mongodb_connection_string
 JWT_SECRET=your_jwt_secret_key
 
-# AI API Keys
+# AI Configuration
 GROQ_API_KEY=your_groq_api_key
-GOOGLE_API_KEY=your_google_api_key # (optional)
-OPENAI_API_KEY=your_openai_api_key # (optional)
+GROQ_MODEL=openai/gpt-oss-20b # (optional model override)
 
 NODE_ENV=development
 FRONTEND_ORIGIN=http://localhost:5173
@@ -170,18 +187,18 @@ Visit the app in your browser at: `http://localhost:5173`
 | Method | Endpoint | Description | Auth Required |
 | --- | --- | --- | --- |
 | `POST` | `/api/auth/register` | Register a new user | ❌ |
-| `POST` | `/api/auth/login` | Login user & issue JWT | ❌ |
-| `POST` | `/api/auth/logout` | Clear cookie & logout | ❌ |
+| `POST` | `/api/auth/login` | Login user & issue JWT cookie | ❌ |
+| `POST` | `/api/auth/logout` | Clear auth cookie & logout | ❌ |
 | `GET` | `/api/auth/refresh` | Verify session & fetch user data | 🔐 |
 
 ### 📝 Notes (`/api/notes`)
 | Method | Endpoint | Description | Auth Required |
 | --- | --- | --- | --- |
 | `POST` | `/api/notes/upload` | Create note by uploading PDF/Images | 🔐 |
-| `POST` | `/api/notes/upload/:noteId` | Append files to existing note | 🔐 |
+| `POST` | `/api/notes/upload/:noteId` | Append new files to existing note | 🔐 |
 | `GET` | `/api/notes/` | Fetch all user notes | 🔐 |
 | `GET` | `/api/notes/:id` | Fetch single note details | 🔐 |
-| `DELETE` | `/api/notes/delete-multiple` | Delete multiple notes & media | 🔐 |
+| `DELETE` | `/api/notes/delete-multiple` | Delete selected notes & media files | 🔐 |
 
 ### 💬 Chat (`/api/chats`)
 | Method | Endpoint | Description | Auth Required |
@@ -192,7 +209,11 @@ Visit the app in your browser at: `http://localhost:5173`
 ### 🎯 Quiz (`/api/quizzes`)
 | Method | Endpoint | Description | Auth Required |
 | --- | --- | --- | --- |
-| `GET` | `/api/quizzes/:noteId` | Generate quiz from note content | 🔐 |
+| `POST` | `/api/quizzes/generate` | Generate AI quiz & save to MongoDB | 🔐 |
+| `GET` | `/api/quizzes/note/:noteId` | Fetch all saved quizzes for a note | 🔐 |
+| `DELETE` | `/api/quizzes/:quizId` | Delete quiz & its attempt results | 🔐 |
+| `POST` | `/api/quizzes/:quizId/submit` | Submit quiz attempt & save score in DB | 🔐 |
+| `GET` | `/api/quizzes/:quizId/results` | Fetch attempt result history | 🔐 |
 
 ---
 
