@@ -7,7 +7,11 @@ export const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY,
 });
 
-const truncateSmartly = (text, maxChars = 8000) => {
+const MODEL = "openai/gpt-oss-20b"; // swap to "openai/gpt-oss-120b" for better quality
+const MAX_INPUT_CHARS = 8000; // keeps the request under the free-tier 8000 TPM limit
+const MAX_OUTPUT_TOKENS = 1500; // reasoning + answer both count here
+
+const truncateSmartly = (text, maxChars = MAX_INPUT_CHARS) => {
   if (text.length <= maxChars) return text;
 
   const half = Math.floor(maxChars / 2);
@@ -18,17 +22,35 @@ const truncateSmartly = (text, maxChars = 8000) => {
   );
 };
 
+// Parse JSON even if the model wraps it in code fences or adds extra text
+const parseJsonSafely = (raw = "") => {
+  const cleaned = raw.replace(/```json|```/gi, "").trim();
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error("Model did not return valid JSON");
+  }
+};
+
 export const generateNoteInsights = async (text) => {
   try {
-    if (!text || typeof text !== "string") {
+    if (!text || typeof text !== "string" || !text.trim()) {
       return { title: "Untitled Note", summary: "", questions: [] };
     }
 
     const truncatedText = truncateSmartly(text.trim());
 
     const completion = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+      model: MODEL,
       temperature: 0.3,
+      max_tokens: MAX_OUTPUT_TOKENS,
+      reasoning_effort: "low",
       response_format: { type: "json_object" },
       messages: [
         {
@@ -66,7 +88,7 @@ Return ONLY valid JSON in this exact format (no extra keys, no markdown):
       throw new Error("Empty response from Groq");
     }
 
-    const result = JSON.parse(raw);
+    const result = parseJsonSafely(raw);
 
     return {
       title:
@@ -83,7 +105,7 @@ Return ONLY valid JSON in this exact format (no extra keys, no markdown):
         : [],
     };
   } catch (err) {
-    console.error("GROQ ERROR:", err?.message || err);
+    console.error("GROQ ERROR:", err?.status, err?.message || err);
 
     return {
       title: "Untitled Note",
