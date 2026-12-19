@@ -3,7 +3,7 @@ import { config } from "dotenv";
 
 config({ quiet: true });
 
-const groq = new Groq({
+export const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY,
 });
 

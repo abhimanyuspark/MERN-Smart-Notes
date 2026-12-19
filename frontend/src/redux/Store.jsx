@@ -4,6 +4,7 @@ import authReducer from "./features/auth";
 import noteReducer from "./features/note";
 import themeReducer from "./features/theme";
 import chatReducer from "./features/chat";
+import quizSlice from "./features/quiz";
 
 export const store = configureStore({
   reducer: {
@@ -11,5 +12,6 @@ export const store = configureStore({
     notes: noteReducer,
     chat: chatReducer,
     theme: themeReducer,
+    quiz: quizSlice,
   },
 });

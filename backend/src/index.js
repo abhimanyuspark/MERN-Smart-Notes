@@ -8,6 +8,7 @@ import { connectDB } from "./config/connectDB.js";
 import authRoutes from "./routes/auth.route.js";
 import noteRoutes from "./routes/note.route.js";
 import chatRoutes from "./routes/chat.route.js";
+import quizRoutes from "./routes/quiz.route.js";
 
 import cookieParser from "cookie-parser";
 app.use(cookieParser());
@@ -38,6 +39,7 @@ app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 app.use("/api/auth", authRoutes);
 app.use("/api/notes", noteRoutes);
 app.use("/api/chats", chatRoutes);
+app.use("/api/quizzes", quizRoutes);
 
 app.get("/", (req, res) => {
   res.json("Hello World!");
