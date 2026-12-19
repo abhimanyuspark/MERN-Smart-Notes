@@ -1,8 +1,12 @@
+import Quiz from "../models/quiz.model.js";
+import QuizResult from "../models/quizResult.model.js";
+import Note from "../models/note.model.js";
 import { generateQuizService } from "../services/quiz.service.js";
 
 export const generateQuiz = async (req, res) => {
   try {
     const { noteId } = req.body;
+    const userId = req.user._id;
 
     if (!noteId) {
       return res.status(400).json({
@@ -11,16 +15,160 @@ export const generateQuiz = async (req, res) => {
       });
     }
 
-    const quiz = await generateQuizService(noteId);
+    const note = await Note.findOne({ _id: noteId, userId });
 
-    res.json({
+    if (!note) {
+      return res.status(404).json({
+        success: false,
+        message: "Note not found",
+      });
+    }
+
+    const quizData = await generateQuizService(noteId);
+
+    const quiz = await Quiz.create({
+      userId,
+      noteId,
+      title: quizData.title,
+      questions: quizData.questions,
+    });
+
+    return res.status(201).json({
       success: true,
       quiz,
     });
   } catch (error) {
-    console.error(error);
+    console.error("GENERATE QUIZ ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
 
-    res.status(500).json({
+export const getNoteQuizzes = async (req, res) => {
+  try {
+    const { noteId } = req.params;
+    const userId = req.user._id;
+
+    const quizzes = await Quiz.find({ noteId, userId }).sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      quizzes,
+    });
+  } catch (error) {
+    console.error("GET NOTE QUIZZES ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const deleteQuiz = async (req, res) => {
+  try {
+    const { quizId } = req.params;
+    const userId = req.user._id;
+
+    const quiz = await Quiz.findOneAndDelete({ _id: quizId, userId });
+
+    if (!quiz) {
+      return res.status(404).json({
+        success: false,
+        message: "Quiz not found",
+      });
+    }
+
+    await QuizResult.deleteMany({ quizId });
+
+    return res.status(200).json({
+      success: true,
+      message: "Quiz deleted successfully",
+    });
+  } catch (error) {
+    console.error("DELETE QUIZ ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const submitQuizResult = async (req, res) => {
+  try {
+    const { quizId } = req.params;
+    const { userAnswers } = req.body; // Map / Object of { questionIndex: selectedKey }
+    const userId = req.user._id;
+
+    const quiz = await Quiz.findOne({ _id: quizId, userId });
+
+    if (!quiz) {
+      return res.status(404).json({
+        success: false,
+        message: "Quiz not found",
+      });
+    }
+
+    const totalQuestions = quiz.questions.length;
+    let score = 0;
+
+    quiz.questions.forEach((q, idx) => {
+      const selected = userAnswers?.[idx] || userAnswers?.[String(idx)];
+      if (selected && selected.toUpperCase() === q.correctAnswer.toUpperCase()) {
+        score += 1;
+      }
+    });
+
+    const percentage = Math.round((score / totalQuestions) * 100);
+
+    const quizResult = await QuizResult.create({
+      userId,
+      quizId: quiz._id,
+      noteId: quiz.noteId,
+      score,
+      totalQuestions,
+      percentage,
+      userAnswers: userAnswers || {},
+    });
+
+    // Update Quiz stats
+    quiz.attemptsCount += 1;
+    if (percentage > quiz.highestScore) {
+      quiz.highestScore = percentage;
+    }
+    await quiz.save();
+
+    return res.status(201).json({
+      success: true,
+      quizResult,
+      quiz,
+    });
+  } catch (error) {
+    console.error("SUBMIT QUIZ RESULT ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const getQuizResults = async (req, res) => {
+  try {
+    const { quizId } = req.params;
+    const userId = req.user._id;
+
+    const results = await QuizResult.find({ quizId, userId }).sort({
+      createdAt: -1,
+    });
+
+    return res.status(200).json({
+      success: true,
+      results,
+    });
+  } catch (error) {
+    console.error("GET QUIZ RESULTS ERROR:", error);
+    return res.status(500).json({
       success: false,
       message: error.message,
     });

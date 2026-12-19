@@ -1,17 +1,12 @@
 import Chat from "../models/chat.model.js";
-import Groq from "groq-sdk";
 import { config } from "dotenv";
+import { callGroqWithFallback } from "../services/ai.service.js";
 
 config({ quiet: true });
-
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
 
 // ---------------------------------------------------------------------------
 // Settings (tuned for Groq free tier: 8000 tokens per minute on this model)
 // ---------------------------------------------------------------------------
-const MODEL = "openai/gpt-oss-20b"; // swap to "openai/gpt-oss-120b" for better quality
 const MAX_CONTEXT_CHARS = 8000; // document text sent to the model
 const MAX_HISTORY_MESSAGES = 8; // recent messages sent to the model
 const MAX_HISTORY_CHARS = 1500; // cap per old message
@@ -213,12 +208,10 @@ ${safeContext || "No document content available."}
       }
     }
 
-    const completion = await groq.chat.completions.create({
-      model: MODEL,
+    const completion = await callGroqWithFallback({
       messages: groqMessages,
       temperature: isTutorMode ? 0.5 : 0.3, // slightly more expressive in tutor mode
       max_tokens: MAX_OUTPUT_TOKENS,
-      reasoning_effort: "low", // keep the model's thinking short (gpt-oss models)
     });
 
     const aiReply =

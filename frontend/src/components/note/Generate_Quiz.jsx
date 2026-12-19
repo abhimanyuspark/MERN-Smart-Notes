@@ -6,14 +6,14 @@ import toast from "react-hot-toast";
 
 const Generate_Quiz = () => {
   const { id } = useParams();
-  const { quiz, sending } = useSelector((state) => state.quiz);
+  const { sending } = useSelector((state) => state.quiz);
   const dispatch = useDispatch();
 
   const onGenerateQuiz = () => {
     toast.promise(dispatch(generateQuiz({ noteId: id })).unwrap(), {
-      loading: "Genreating...",
-      success: "Sucessfull",
-      error: (err) => err,
+      loading: "Generating AI Quiz...",
+      success: "Quiz generated successfully!",
+      error: (err) => err || "Failed to generate quiz",
     });
   };
 
@@ -22,9 +22,19 @@ const Generate_Quiz = () => {
       type="button"
       onClick={onGenerateQuiz}
       disabled={sending}
-      className={`border border-primary rounded p-2 bg-base-100 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed disabled:bg-accent`}
+      className="btn btn-primary w-full shadow-sm hover:shadow transition-all duration-200 flex items-center justify-center gap-2 font-medium"
     >
-      Quiz
+      {sending ? (
+        <>
+          <span className="loading loading-spinner loading-xs"></span>
+          <span>Generating...</span>
+        </>
+      ) : (
+        <>
+          <span>🎯</span>
+          <span>Generate AI Quiz</span>
+        </>
+      )}
     </button>
   );
 };
