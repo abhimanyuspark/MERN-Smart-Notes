@@ -118,7 +118,22 @@ const noteSlice = createSlice({
         state.error = null;
       })
       .addCase(addFilesToNote.fulfilled, (state, action) => {
-        state.note.medias.push(action.payload?.media);
+        if (!state.note) return;
+        const addedMedias = Array.isArray(action.payload?.medias)
+          ? action.payload.medias
+          : action.payload?.media
+            ? [action.payload.media]
+            : [];
+        state.note.medias.push(...addedMedias);
+        if (action.payload?.noteTitle) {
+          state.note.title = action.payload.noteTitle;
+        }
+        if (action.payload?.summary) {
+          state.note.summary = action.payload.summary;
+        }
+        if (Array.isArray(action.payload?.suggestedQuestions)) {
+          state.note.suggestedQuestions = action.payload.suggestedQuestions;
+        }
       })
       .addCase(addFilesToNote.rejected, (state, action) => {
         state.error = action.payload;

@@ -9,22 +9,24 @@ import {
 } from "../controllers/note.controller.js";
 
 import { protectRoute } from "../middlewares/auth.middleware.js";
-
 import { upload } from "../middlewares/multer.middleware.js";
+import { aiRateLimiter } from "../middlewares/rateLimit.middleware.js";
 
 const router = express.Router();
 
 router.post(
   "/upload",
   protectRoute,
-  upload.array("files", 20),
+  aiRateLimiter,
+  upload.array("files", 10),
   createNoteWithFiles,
 );
 
 router.post(
   "/upload/:noteId",
   protectRoute,
-  upload.array("files", 20),
+  aiRateLimiter,
+  upload.array("files", 10),
   addFilesToNote,
 );
 

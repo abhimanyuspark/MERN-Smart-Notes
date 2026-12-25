@@ -60,6 +60,8 @@ export const updateNoteChat = async ({
 
   chat.mediaIds.push(...mediaIds);
 
+  chat.title = `Chat - ${note.title}`;
+
   chat.extractedContext = note.combinedText;
 
   const newMessage = {

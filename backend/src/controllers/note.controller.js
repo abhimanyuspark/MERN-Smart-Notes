@@ -1,18 +1,21 @@
-import fs from "fs";
-import path from "path";
-
+import mongoose from "mongoose";
 import Note from "../models/note.model.js";
 import Media from "../models/media.model.js";
 import Chat from "../models/chat.model.js";
-
-import { extractPdfText } from "../services/pdf.service.js";
-import { extractImageText } from "../services/ocr.service.js";
+import Quiz from "../models/quiz.model.js";
+import QuizResult from "../models/quizResult.model.js";
 
 import { generateNoteInsights } from "../services/ai.service.js";
-import { processUploadedFiles } from "../services/media.service.js";
+import {
+  processUploadedFiles,
+  safeDeleteUploadedFile,
+} from "../services/media.service.js";
 import { createNoteChat, updateNoteChat } from "../services/chat.service.js";
 
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
 export const createNoteWithFiles = async (req, res) => {
+  let note = null;
   try {
     if (!req.files?.length) {
       return res.status(400).json({
@@ -21,7 +24,7 @@ export const createNoteWithFiles = async (req, res) => {
       });
     }
 
-    const note = await Note.create({
+    note = await Note.create({
       userId: req.user._id,
       title: "Processing...",
     });
@@ -47,7 +50,6 @@ export const createNoteWithFiles = async (req, res) => {
       note,
       userId: req.user._id,
       mediaIds,
-
       uploadedFiles: req.files.map((file) => ({
         name: file.originalname,
         type: file.mimetype,
@@ -55,7 +57,6 @@ export const createNoteWithFiles = async (req, res) => {
     });
 
     note.chatId = chat._id;
-
     await note.save();
 
     await note.populate("medias");
@@ -66,11 +67,22 @@ export const createNoteWithFiles = async (req, res) => {
       note,
     });
   } catch (error) {
-    console.error(error);
+    // Clean up stub note if upload/validation fails
+    if (note?._id && !note.chatId) {
+      await Note.findByIdAndDelete(note._id).catch(() => {});
+    }
 
+    if (error?.statusCode === 400) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    console.error("CREATE NOTE ERROR:", error);
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Internal server error",
     });
   }
 };
@@ -78,6 +90,12 @@ export const createNoteWithFiles = async (req, res) => {
 export const addFilesToNote = async (req, res) => {
   try {
     const { noteId } = req.params;
+
+    if (!isValidObjectId(noteId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid note ID" });
+    }
 
     if (!req.files?.length) {
       return res
@@ -98,23 +116,24 @@ export const addFilesToNote = async (req, res) => {
       note._id,
     );
 
-    const newFileInsights = await generateNoteInsights(combinedText);
-
     const mergedText = [note.combinedText, combinedText]
       .filter(Boolean)
-      .join("\n\n");
+      .join("\n\n--- Added Document ---\n\n");
+
+    const mergedInsights = await generateNoteInsights(mergedText, {
+      isCombined: true,
+    });
 
     Object.assign(note, {
-      title: newFileInsights?.title || note.title,
-      summary: note.summary
-        ? `${note.summary}\n\n--- New Upload ---\n${newFileInsights?.summary}`
-        : newFileInsights?.summary,
-      suggestedQuestions: [
-        ...new Set([
-          ...(note.suggestedQuestions || []),
-          ...(newFileInsights?.questions || []),
-        ]),
-      ].slice(0, 10),
+      title:
+        mergedInsights?.title && mergedInsights.title !== "Untitled Note"
+          ? mergedInsights.title
+          : note.title,
+      summary: mergedInsights?.summary || note.summary,
+      suggestedQuestions: (mergedInsights?.questions?.length
+        ? mergedInsights.questions
+        : note.suggestedQuestions || []
+      ).slice(0, 5),
       combinedText: mergedText,
       medias: [...note.medias, ...mediaIds],
     });
@@ -136,11 +155,24 @@ export const addFilesToNote = async (req, res) => {
     return res.status(200).json({
       success: true,
       media: note.medias?.[0],
+      medias: note.medias,
+      noteTitle: note.title,
+      summary: note.summary,
+      suggestedQuestions: note.suggestedQuestions,
       message,
     });
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ success: false, message: error.message });
+    if (error?.statusCode === 400) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    console.error("ADD FILES ERROR:", error);
+    return res
+      .status(500)
+      .json({ success: false, message: "Internal server error" });
   }
 };
 
@@ -158,17 +190,27 @@ export const getAllNotes = async (req, res) => {
       notes,
     });
   } catch (error) {
+    console.error("GET ALL NOTES ERROR:", error);
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Internal server error",
     });
   }
 };
 
 export const getSingleNote = async (req, res) => {
   try {
+    const { id } = req.params;
+
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid note ID",
+      });
+    }
+
     const note = await Note.findOne({
-      _id: req.params.id,
+      _id: id,
       userId: req.user._id,
     })
       .populate("medias")
@@ -186,9 +228,10 @@ export const getSingleNote = async (req, res) => {
       note,
     });
   } catch (error) {
+    console.error("GET SINGLE NOTE ERROR:", error);
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Internal server error",
     });
   }
 };
@@ -204,8 +247,19 @@ export const deleteMultipleNotes = async (req, res) => {
       });
     }
 
+    const validNoteIds = noteIds.filter(
+      (id) => typeof id === "string" && isValidObjectId(id),
+    );
+
+    if (!validNoteIds.length) {
+      return res.status(400).json({
+        success: false,
+        message: "No valid note IDs provided",
+      });
+    }
+
     const notes = await Note.find({
-      _id: { $in: noteIds },
+      _id: { $in: validNoteIds },
       userId: req.user._id,
     }).populate("medias");
 
@@ -223,40 +277,43 @@ export const deleteMultipleNotes = async (req, res) => {
     for (const note of notes) {
       noteDeleteIds.push(note._id);
 
-      // Delete media files
+      // Safely delete actual saved media files from disk using verified mediaUrl basename
       for (const media of note.medias) {
-        const filePath = path.join(process.cwd(), "uploads", media.fileName);
-
-        if (fs.existsSync(filePath)) {
-          fs.unlinkSync(filePath);
+        try {
+          safeDeleteUploadedFile(media.mediaUrl);
+        } catch (err) {
+          console.error("Failed to remove media file:", err.message);
         }
-
         mediaIds.push(media._id);
       }
 
-      // Collect chat ids
       if (note.chatId) {
         chatIds.push(note.chatId);
       }
     }
 
-    // Delete all media documents
+    // Delete all associated media, chats, quizzes, quiz results, and notes
     if (mediaIds.length) {
-      await Media.deleteMany({
-        _id: { $in: mediaIds },
-      });
+      await Media.deleteMany({ _id: { $in: mediaIds } });
     }
 
-    // Delete all chats
     if (chatIds.length) {
-      await Chat.deleteMany({
-        _id: { $in: chatIds },
-      });
+      await Chat.deleteMany({ _id: { $in: chatIds }, userId: req.user._id });
     }
 
-    // Delete all notes
+    await QuizResult.deleteMany({
+      noteId: { $in: noteDeleteIds },
+      userId: req.user._id,
+    });
+
+    await Quiz.deleteMany({
+      noteId: { $in: noteDeleteIds },
+      userId: req.user._id,
+    });
+
     await Note.deleteMany({
       _id: { $in: noteDeleteIds },
+      userId: req.user._id,
     });
 
     return res.status(200).json({
@@ -264,9 +321,10 @@ export const deleteMultipleNotes = async (req, res) => {
       message: `${noteDeleteIds.length} notes deleted successfully`,
     });
   } catch (error) {
+    console.error("DELETE NOTES ERROR:", error);
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Internal server error",
     });
   }
 };

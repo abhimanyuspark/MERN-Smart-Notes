@@ -1,6 +1,10 @@
+import mongoose from "mongoose";
 import Chat from "../models/chat.model.js";
 import { config } from "dotenv";
 import { callGroqWithFallback } from "../services/ai.service.js";
+
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+const MAX_USER_MESSAGE_CHARS = 4000;
 
 config({ quiet: true });
 
@@ -81,6 +85,13 @@ export const getChatMessages = async (req, res) => {
   try {
     const { chatId } = req.params;
 
+    if (!isValidObjectId(chatId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid chat ID",
+      });
+    }
+
     const chat = await Chat.findOne({
       _id: chatId,
       userId: req.user._id,
@@ -104,7 +115,7 @@ export const getChatMessages = async (req, res) => {
     console.error("GET CHAT MESSAGES ERROR:", error);
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Internal server error",
     });
   }
 };
@@ -115,10 +126,24 @@ export const sendMessage = async (req, res) => {
     const { message } = req.body;
     const userId = req.user._id;
 
-    if (!message?.trim()) {
+    if (!isValidObjectId(chatId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid chat ID",
+      });
+    }
+
+    if (typeof message !== "string" || !message.trim()) {
       return res.status(400).json({
         success: false,
         message: "Message is required",
+      });
+    }
+
+    if (message.trim().length > MAX_USER_MESSAGE_CHARS) {
+      return res.status(400).json({
+        success: false,
+        message: `Message must be under ${MAX_USER_MESSAGE_CHARS} characters`,
       });
     }
 
@@ -246,7 +271,7 @@ ${safeContext || "No document content available."}
       success: false,
       message: rateLimited
         ? "The AI is busy right now. Please try again in a few seconds."
-        : error.message,
+        : "Internal server error",
     });
   }
 };

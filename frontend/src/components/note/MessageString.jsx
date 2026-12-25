@@ -3,7 +3,12 @@ import { useDispatch, useSelector } from "react-redux";
 import { sendMessage } from "../../redux/features/chat";
 
 const MessageString = ({ msg, index }) => {
-  const content = JSON.parse(msg.content);
+  let content = {};
+  try {
+    content = typeof msg.content === "string" ? JSON.parse(msg.content) : msg.content || {};
+  } catch {
+    content = { summary: msg.content, suggestedQuestions: [] };
+  }
   const dispatch = useDispatch();
   const { chat } = useSelector((state) => state.chat);
 
@@ -44,7 +49,7 @@ const MessageString = ({ msg, index }) => {
           </svg>
         </span>
         <span className="text-xs font-bold uppercase tracking-wider text-primary">
-          Summary
+          {content?.action === "updated" ? "Updated Summary" : "Summary"}
         </span>
       </div>
 

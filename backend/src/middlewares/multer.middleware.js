@@ -1,23 +1,28 @@
 import multer from "multer";
 
-const fileFilter = (req, file, cb) => {
-  const allowed = [
-    "application/pdf",
-    "image/jpeg",
-    "image/png",
-    "image/jpg",
-    "image/webp",
-  ];
+const ALLOWED_MIME_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/jpg",
+  "image/webp",
+];
 
-  if (allowed.includes(file.mimetype)) {
+const fileFilter = (req, file, cb) => {
+  if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error("Unsupported file type"));
+    const err = new Error("Unsupported file type. Only PDF, JPG, PNG, and WebP files are allowed.");
+    err.statusCode = 400;
+    cb(err);
   }
 };
 
 export const upload = multer({
   storage: multer.memoryStorage(),
   fileFilter,
-  limits: { fileSize: 20 * 1024 * 1024 },
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10 MB per file
+    files: 10, // max 10 files per request
+  },
 });

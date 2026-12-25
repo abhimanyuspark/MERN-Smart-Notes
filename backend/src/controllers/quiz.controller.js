@@ -1,17 +1,20 @@
+import mongoose from "mongoose";
 import Quiz from "../models/quiz.model.js";
 import QuizResult from "../models/quizResult.model.js";
 import Note from "../models/note.model.js";
 import { generateQuizService } from "../services/quiz.service.js";
+
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 export const generateQuiz = async (req, res) => {
   try {
     const { noteId } = req.body;
     const userId = req.user._id;
 
-    if (!noteId) {
+    if (!noteId || typeof noteId !== "string" || !isValidObjectId(noteId)) {
       return res.status(400).json({
         success: false,
-        message: "Note ID is required",
+        message: "Valid note ID is required",
       });
     }
 
@@ -41,7 +44,7 @@ export const generateQuiz = async (req, res) => {
     console.error("GENERATE QUIZ ERROR:", error);
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Failed to generate quiz",
     });
   }
 };
@@ -50,6 +53,13 @@ export const getNoteQuizzes = async (req, res) => {
   try {
     const { noteId } = req.params;
     const userId = req.user._id;
+
+    if (!isValidObjectId(noteId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid note ID",
+      });
+    }
 
     const quizzes = await Quiz.find({ noteId, userId }).sort({ createdAt: -1 });
 
@@ -61,7 +71,7 @@ export const getNoteQuizzes = async (req, res) => {
     console.error("GET NOTE QUIZZES ERROR:", error);
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Internal server error",
     });
   }
 };
@@ -70,6 +80,13 @@ export const deleteQuiz = async (req, res) => {
   try {
     const { quizId } = req.params;
     const userId = req.user._id;
+
+    if (!isValidObjectId(quizId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid quiz ID",
+      });
+    }
 
     const quiz = await Quiz.findOneAndDelete({ _id: quizId, userId });
 
@@ -80,7 +97,7 @@ export const deleteQuiz = async (req, res) => {
       });
     }
 
-    await QuizResult.deleteMany({ quizId });
+    await QuizResult.deleteMany({ quizId, userId });
 
     return res.status(200).json({
       success: true,
@@ -90,7 +107,7 @@ export const deleteQuiz = async (req, res) => {
     console.error("DELETE QUIZ ERROR:", error);
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Internal server error",
     });
   }
 };
@@ -98,8 +115,20 @@ export const deleteQuiz = async (req, res) => {
 export const submitQuizResult = async (req, res) => {
   try {
     const { quizId } = req.params;
-    const { userAnswers } = req.body; // Map / Object of { questionIndex: selectedKey }
+    const rawAnswers = req.body?.userAnswers;
     const userId = req.user._id;
+
+    if (!isValidObjectId(quizId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid quiz ID",
+      });
+    }
+
+    const safeAnswers =
+      rawAnswers && typeof rawAnswers === "object" && !Array.isArray(rawAnswers)
+        ? rawAnswers
+        : {};
 
     const quiz = await Quiz.findOne({ _id: quizId, userId });
 
@@ -111,12 +140,24 @@ export const submitQuizResult = async (req, res) => {
     }
 
     const totalQuestions = quiz.questions.length;
+    if (totalQuestions === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Quiz has no questions",
+      });
+    }
+
     let score = 0;
+    const sanitizedAnswers = {};
 
     quiz.questions.forEach((q, idx) => {
-      const selected = userAnswers?.[idx] || userAnswers?.[String(idx)];
-      if (selected && selected.toUpperCase() === q.correctAnswer.toUpperCase()) {
-        score += 1;
+      const selected = safeAnswers[idx] ?? safeAnswers[String(idx)];
+      if (typeof selected === "string") {
+        const normalized = selected.trim().toUpperCase();
+        sanitizedAnswers[String(idx)] = normalized;
+        if (normalized === String(q.correctAnswer || "").toUpperCase()) {
+          score += 1;
+        }
       }
     });
 
@@ -129,7 +170,7 @@ export const submitQuizResult = async (req, res) => {
       score,
       totalQuestions,
       percentage,
-      userAnswers: userAnswers || {},
+      userAnswers: sanitizedAnswers,
     });
 
     // Update Quiz stats
@@ -148,7 +189,7 @@ export const submitQuizResult = async (req, res) => {
     console.error("SUBMIT QUIZ RESULT ERROR:", error);
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Internal server error",
     });
   }
 };
@@ -157,6 +198,13 @@ export const getQuizResults = async (req, res) => {
   try {
     const { quizId } = req.params;
     const userId = req.user._id;
+
+    if (!isValidObjectId(quizId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid quiz ID",
+      });
+    }
 
     const results = await QuizResult.find({ quizId, userId }).sort({
       createdAt: -1,
@@ -170,7 +218,7 @@ export const getQuizResults = async (req, res) => {
     console.error("GET QUIZ RESULTS ERROR:", error);
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Internal server error",
     });
   }
 };

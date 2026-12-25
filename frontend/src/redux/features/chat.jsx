@@ -45,7 +45,12 @@ const chatSlice = createSlice({
       state.messages = [];
     },
     addChat: (state, action) => {
-      state.messages.push(action.payload.message);
+      if (action.payload?.message) {
+        state.messages.push(action.payload.message);
+      }
+      if (state.chat && action.payload?.noteTitle) {
+        state.chat.title = `Chat - ${action.payload.noteTitle}`;
+      }
     },
   },
 

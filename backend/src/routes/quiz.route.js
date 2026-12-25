@@ -7,10 +7,11 @@ import {
   getQuizResults,
 } from "../controllers/quiz.controller.js";
 import { protectRoute } from "../middlewares/auth.middleware.js";
+import { aiRateLimiter } from "../middlewares/rateLimit.middleware.js";
 
 const router = express.Router();
 
-router.post("/generate", protectRoute, generateQuiz);
+router.post("/generate", protectRoute, aiRateLimiter, generateQuiz);
 router.get("/note/:noteId", protectRoute, getNoteQuizzes);
 router.delete("/:quizId", protectRoute, deleteQuiz);
 

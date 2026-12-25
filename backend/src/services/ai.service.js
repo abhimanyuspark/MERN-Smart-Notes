@@ -85,13 +85,16 @@ export const parseJsonSafely = (raw = "") => {
   }
 };
 
-export const generateNoteInsights = async (text) => {
+export const generateNoteInsights = async (text, { isCombined = false } = {}) => {
   try {
     if (!text || typeof text !== "string" || !text.trim()) {
       return { title: "Untitled Note", summary: "", questions: [] };
     }
 
     const truncatedText = truncateSmartly(text.trim());
+    const combineInstruction = isCombined
+      ? "\nThe text contains multiple uploaded documents/sections separated by markers. Synthesize ALL sections together and make sure the 5 questions are a balanced mix covering key concepts from both the earlier and newly added content."
+      : "";
 
     const completion = await callGroqWithFallback({
       temperature: 0.3,
@@ -103,7 +106,7 @@ export const generateNoteInsights = async (text) => {
           content: `
 You are an AI assistant for a smart notes app. You will be given content from one or more uploaded documents.
 
-Analyze ONLY the content provided to you. Do not reference previous uploads or prior context.
+Analyze ONLY the content provided to you. Do not reference previous uploads or prior context.${combineInstruction}
 
 Return ONLY valid JSON in this exact format (no extra keys, no markdown):
 

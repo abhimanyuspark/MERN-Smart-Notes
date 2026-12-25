@@ -2,64 +2,110 @@ import User from "../models/user.model.js";
 import bcrypt from "bcrypt";
 import generateToken from "../utils/genJWT.js";
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const sanitizeUser = (user) => {
+  const { password: _, ...userData } = user.toObject();
+  return userData;
+};
+
 export const registerUser = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const rawName = req.body?.name;
+    const rawEmail = req.body?.email;
+    const rawPassword = req.body?.password;
 
-    if (!name || !email || !password) {
-      return res.status(400).json({ message: "Credantials are required!" });
+    if (
+      typeof rawName !== "string" ||
+      typeof rawEmail !== "string" ||
+      typeof rawPassword !== "string"
+    ) {
+      return res.status(400).json({ message: "Valid credentials are required!" });
     }
 
-    let user = await User.findOne({ email: email });
-    if (user) {
+    const name = rawName.trim();
+    const email = rawEmail.trim().toLowerCase();
+    const password = rawPassword;
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: "Credentials are required!" });
+    }
+
+    if (name.length < 2 || name.length > 50) {
+      return res
+        .status(400)
+        .json({ message: "Name must be between 2 and 50 characters" });
+    }
+
+    if (!EMAIL_REGEX.test(email) || email.length > 254) {
+      return res.status(400).json({ message: "Invalid email format" });
+    }
+
+    if (password.length < 4 || password.length > 64) {
+      return res
+        .status(400)
+        .json({ message: "Password must be between 4 and 64 characters" });
+    }
+
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
       return res.status(409).json({ message: "User already exists" });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    user = await User.create({
+    const user = await User.create({
       name,
       email,
       password: hashedPassword,
     });
 
     generateToken(user._id, res);
-    const { password: _, ...userData } = user.toObject();
-    return res.json(userData);
+    return res.status(201).json(sanitizeUser(user));
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({ message: "User already exists" });
+    }
     console.error("Register Error:", error);
-    res
-      .status(500)
-      .json({ message: "Internal server error", error: error.message });
+    return res.status(500).json({ message: "Internal server error" });
   }
 };
 
 export const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const rawEmail = req.body?.email;
+    const rawPassword = req.body?.password;
 
-    if (!email || !password) {
-      return res.status(400).json({ message: "Credantials are required!" });
+    if (typeof rawEmail !== "string" || typeof rawPassword !== "string") {
+      return res.status(400).json({ message: "Valid credentials are required!" });
     }
 
-    const user = await User.findOne({ email: email });
+    const email = rawEmail.trim().toLowerCase();
+    const password = rawPassword;
+
+    if (!email || !password || !EMAIL_REGEX.test(email) || password.length > 64) {
+      return res.status(401).json({ message: "Invalid email or password" });
+    }
+
+    const user = await User.findOne({ email });
     if (!user) {
-      return res.status(404).json({ message: "Invalid email" });
+      return res.status(401).json({ message: "Invalid email or password" });
     }
 
     const match = await bcrypt.compare(password, user.password);
     if (!match) {
-      return res.status(422).json({ message: "Incorrect password!" });
+      return res.status(401).json({ message: "Invalid email or password" });
+    }
+
+    if (user.isBlocked) {
+      return res.status(403).json({ message: "Account has been blocked" });
     }
 
     generateToken(user._id, res);
-    const { password: _, ...userData } = user.toObject();
-    return res.json(userData);
+    return res.json(sanitizeUser(user));
   } catch (error) {
     console.error("Login Error:", error);
-    res
-      .status(500)
-      .json({ message: "Internal server error", error: error.message });
+    return res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -67,26 +113,21 @@ export const logout = async (req, res) => {
   try {
     res.clearCookie("token", {
       httpOnly: true,
-      // secure: process.env.NODE_ENV === "production",
       secure: true,
       sameSite: "none",
     });
-    return res.json({ message: "Logout successfull" });
+    return res.json({ message: "Logout successful" });
   } catch (error) {
     console.error("Logout Error:", error);
-    res
-      .status(500)
-      .json({ message: "Internal server error", error: error.message });
+    return res.status(500).json({ message: "Internal server error" });
   }
 };
 
 export const refreshToken = async (req, res) => {
   try {
-    res.status(200).json(req.user);
+    return res.status(200).json(req.user);
   } catch (error) {
     console.error("Refresh Error:", error);
-    res
-      .status(500)
-      .json({ message: "Internal server error", error: error.message });
+    return res.status(500).json({ message: "Internal server error" });
   }
 };

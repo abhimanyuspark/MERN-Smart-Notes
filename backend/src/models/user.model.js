@@ -3,31 +3,35 @@ import mongoose from "mongoose";
 const UserSchema = new mongoose.Schema(
   {
     name: {
-      type: "String",
-      require: true,
+      type: String,
+      required: true,
+      trim: true,
     },
 
     email: {
-      type: "String",
-      require: true,
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+      lowercase: true,
     },
 
     password: {
-      type: "String",
-      require: true,
+      type: String,
+      required: true,
     },
 
     role: {
-      type: "String",
+      type: String,
       default: "user",
     },
 
     avatar: {
-      type: "String",
+      type: String,
     },
 
     isBlocked: {
-      type: "Boolean",
+      type: Boolean,
       default: false,
     },
   },
