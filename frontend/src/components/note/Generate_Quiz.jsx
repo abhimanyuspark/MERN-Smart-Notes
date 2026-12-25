@@ -22,7 +22,7 @@ const Generate_Quiz = () => {
       type="button"
       onClick={onGenerateQuiz}
       disabled={sending}
-      className="btn btn-primary w-full shadow-sm hover:shadow transition-all duration-200 flex items-center justify-center gap-2 font-medium"
+      className="btn btn-primary h-10 w-full rounded-xl shadow-sm shadow-primary/25 hover:shadow-md transition-all border-0 flex items-center justify-center gap-2 font-semibold text-sm shrink-0"
     >
       {sending ? (
         <>
@@ -31,8 +31,21 @@ const Generate_Quiz = () => {
         </>
       ) : (
         <>
-          <span>🎯</span>
-          <span>Generate AI Quiz</span>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            strokeWidth={2.2}
+            stroke="currentColor"
+            className="w-4 h-4"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M12 4.5v15m7.5-7.5h-15"
+            />
+          </svg>
+          <span>Generate Quiz</span>
         </>
       )}
     </button>

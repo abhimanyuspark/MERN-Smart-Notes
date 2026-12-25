@@ -18,16 +18,24 @@ function ChatMessages() {
   }, [messages, sending]);
 
   if (loading) {
-    return <Loading />;
+    return (
+      <div className="h-full flex items-center justify-center py-12">
+        <Loading />
+      </div>
+    );
   }
 
+  const subtitle = String(chat?.title || "")
+    .split(" - ")
+    .at(1);
+
   return (
-    <div className="flex flex-col px-2">
-      <h2 className="text-3xl mx-2 my-8 font-bold">
-        {String(chat?.title || "")
-          .split(" - ")
-          .at(1)}
-      </h2>
+    <div className="flex flex-col px-4 py-4 sm:px-6 sm:py-5 gap-4">
+      {subtitle && (
+        <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-base-content">
+          {subtitle}
+        </h2>
+      )}
 
       <div className="flex flex-col gap-4">
         {messages.map((msg, index) => {
@@ -42,8 +50,9 @@ function ChatMessages() {
 
         {sending && (
           <div className="flex justify-start">
-            <div className="bg-accent text-accent-content rounded px-4 py-2 font-medium animate-pulse">
-              Thinking...
+            <div className="bg-primary/10 text-primary border border-primary/20 rounded-2xl rounded-tl-md px-4 py-2.5 text-sm font-semibold flex items-center gap-2">
+              <span className="loading loading-dots loading-xs"></span>
+              <span>Thinking...</span>
             </div>
           </div>
         )}

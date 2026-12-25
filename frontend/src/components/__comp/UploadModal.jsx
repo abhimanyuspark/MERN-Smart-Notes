@@ -1,6 +1,9 @@
 import React, { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
+import { useSelector } from "react-redux";
 
 export default function UploadModal({ isOpen, onClose, onUpload }) {
+  const theme = useSelector((state) => state.theme.theme);
   const inputRef = useRef(null);
   const [files, setFiles] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -56,43 +59,29 @@ export default function UploadModal({ isOpen, onClose, onUpload }) {
     return `${(b / 1048576).toFixed(1)} MB`;
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      data-theme={theme}
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-xl bg-base-100 rounded-2xl border border-base-300 overflow-hidden">
+      <div className="w-full max-w-lg bg-base-100 rounded-3xl border border-base-300 shadow-2xl overflow-hidden animate-fade-in">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-base-300">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="w-4 h-4 text-indigo-600"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={1.5}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
-                />
-              </svg>
-            </div>
-            <span className="text-sm font-medium">Upload Files</span>
-          </div>
+        <div className="relative flex items-center justify-center px-6 pt-6 pb-3">
+          <h2 className="text-xl font-extrabold tracking-tight text-base-content">
+            Add Files
+          </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-base-200 text-base-content/50 hover:text-base-content transition-colors"
+            className="absolute right-5 top-5 p-1.5 rounded-xl hover:bg-base-200 text-base-content/50 hover:text-base-content transition-colors cursor-pointer"
             aria-label="Close"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              className="w-4 h-4"
+              className="w-5 h-5"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -108,7 +97,7 @@ export default function UploadModal({ isOpen, onClose, onUpload }) {
         </div>
 
         {/* Body */}
-        <div className="p-5 flex flex-col gap-4">
+        <div className="px-6 pb-6 pt-2 flex flex-col gap-4">
           {/* Drop zone */}
           <div
             onDragOver={(e) => {
@@ -122,8 +111,11 @@ export default function UploadModal({ isOpen, onClose, onUpload }) {
               addFiles(e.dataTransfer.files);
             }}
             onClick={() => inputRef.current?.click()}
-            className={`relative flex flex-col items-center gap-3 rounded-xl border-2 border-dashed p-8 cursor-pointer transition-colors
-              ${isDragging ? "border-indigo-500 bg-indigo-50" : "border-base-300 hover:border-base-400 bg-base-200"}`}
+            className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-8 cursor-pointer transition-all ${
+              isDragging
+                ? "border-primary bg-primary/10"
+                : "border-primary/35 bg-primary/4 hover:bg-primary/8 hover:border-primary/60"
+            }`}
           >
             <input
               ref={inputRef}
@@ -132,48 +124,45 @@ export default function UploadModal({ isOpen, onClose, onUpload }) {
               className="hidden"
               onChange={(e) => addFiles(e.target.files)}
             />
-            <div className="w-11 h-11 rounded-lg bg-base-100 border border-base-300 flex items-center justify-center">
+            <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                className="w-5 h-5 text-base-content/40"
-                fill="none"
                 viewBox="0 0 24 24"
+                fill="none"
                 stroke="currentColor"
-                strokeWidth={1.5}
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-7 h-7"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"
-                />
+                <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+                <path d="M12 12v9" />
+                <path d="m16 16-4-4-4 4" />
               </svg>
             </div>
-            <div className="text-center">
-              <p className="text-sm font-medium">
-                Drop files here, or{" "}
-                <span className="text-indigo-600">browse</span>
-              </p>
-              <p className="text-xs text-base-content/40 mt-1">
-                Any file type · Multiple files supported
-              </p>
-            </div>
+            <p className="text-sm font-semibold text-base-content text-center">
+              Drop PDF, JPG or PNG files here
+            </p>
+            <span className="btn btn-primary btn-sm h-9 px-5 rounded-xl font-semibold border-0 shadow-sm shadow-primary/25 pointer-events-none">
+              Browse Files
+            </span>
           </div>
 
           {/* File list */}
           {files.length > 0 && (
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-2 max-h-40 overflow-y-auto">
               {files.map((f, i) => (
                 <li
                   key={i}
-                  className="flex items-center gap-3 bg-base-200 border border-base-300 rounded-lg px-3 py-2.5 text-sm"
+                  className="flex items-center gap-3 bg-base-200 border border-base-300 rounded-xl px-3.5 py-2.5 text-sm"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
-                    className="w-4 h-4 text-indigo-500 shrink-0"
+                    className="w-4 h-4 text-primary shrink-0"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
-                    strokeWidth={1.5}
+                    strokeWidth={1.8}
                   >
                     <path
                       strokeLinecap="round"
@@ -181,13 +170,14 @@ export default function UploadModal({ isOpen, onClose, onUpload }) {
                       d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
                     />
                   </svg>
-                  <span className="flex-1 truncate">{f.name}</span>
-                  <span className="text-xs text-base-content/40 shrink-0">
+                  <span className="flex-1 truncate font-medium">{f.name}</span>
+                  <span className="text-xs text-base-content/50 shrink-0">
                     {formatBytes(f.size)}
                   </span>
                   <button
+                    type="button"
                     onClick={() => removeFile(i)}
-                    className="p-0.5 rounded hover:bg-base-300 text-base-content/40 hover:text-base-content"
+                    className="p-1 rounded-lg hover:bg-base-300 text-base-content/45 hover:text-base-content cursor-pointer"
                     aria-label={`Remove ${f.name}`}
                   >
                     <svg
@@ -210,50 +200,63 @@ export default function UploadModal({ isOpen, onClose, onUpload }) {
             </ul>
           )}
 
+          {/* Divider */}
+          <div className="flex items-center gap-3 text-xs text-base-content/45">
+            <span className="flex-1 h-px bg-base-300" />
+            <span>or</span>
+            <span className="flex-1 h-px bg-base-300" />
+          </div>
+
           {/* Upload button */}
           <button
+            type="button"
             onClick={handleUpload}
             disabled={!files.length || status === "uploading"}
-            className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white transition-all active:scale-[.98]
-              disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none
-              ${status === "done" ? "bg-emerald-600" : "bg-indigo-600 hover:bg-indigo-700"}`}
+            className={`flex items-center justify-center gap-2 rounded-xl h-11 px-4 text-sm font-semibold border transition-all cursor-pointer active:scale-[.99]
+              disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none
+              ${
+                status === "done"
+                  ? "bg-success border-success text-success-content"
+                  : files.length > 0
+                    ? "bg-primary border-primary text-primary-content hover:brightness-105 shadow-sm shadow-primary/25"
+                    : "bg-base-100 border-base-300 text-base-content"
+              }`}
           >
             {status === "uploading" ? (
               <>
-                <svg
-                  className="w-4 h-4 animate-spin"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v4l3-3-3-3V0a12 12 0 100 24v-4l-3 3 3 3V24A12 12 0 014 12z"
-                  />
-                </svg>
-                Uploading…
+                <span className="loading loading-spinner loading-xs"></span>
+                <span>Uploading...</span>
               </>
             ) : status === "done" ? (
-              <>✓ Uploaded!</>
+              <span>✓ Uploaded!</span>
             ) : (
               <>
-                Upload{" "}
-                {files.length > 0
-                  ? `${files.length} file${files.length > 1 ? "s" : ""}`
-                  : "files"}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-4 h-4"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                <span>
+                  Upload{" "}
+                  {files.length > 0
+                    ? `${files.length} file${files.length > 1 ? "s" : ""}`
+                    : "Files"}
+                </span>
               </>
             )}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

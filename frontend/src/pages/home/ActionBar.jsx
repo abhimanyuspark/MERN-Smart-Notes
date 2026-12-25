@@ -9,9 +9,10 @@ const ActionBar = ({
   deleteSelected,
 }) => {
   return (
-    <div className="flex gap-2 flex-wrap justify-end">
+    <div className="flex gap-2 flex-wrap items-center">
       <button
-        className="btn btn-outline"
+        type="button"
+        className="btn btn-sm h-10 px-4 rounded-xl bg-base-100 border border-base-300 text-base-content hover:border-primary/50 hover:bg-base-100 font-semibold shadow-2xs"
         onClick={() => {
           setSelectMode((prev) => !prev);
           setSelectedNotes([]);
@@ -23,21 +24,24 @@ const ActionBar = ({
       {selectMode && (
         <>
           <button
-            className="btn btn-primary"
+            type="button"
+            className="btn btn-sm h-10 px-4 rounded-xl bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 font-semibold"
             onClick={() => setSelectedNotes(notes.map((n) => n._id))}
           >
             Select All
           </button>
 
           <button
-            className="btn btn-secondary"
+            type="button"
+            className="btn btn-sm h-10 px-4 rounded-xl bg-base-100 border border-base-300 text-base-content/80 hover:bg-base-300/40 font-semibold"
             onClick={() => setSelectedNotes([])}
           >
             Deselect All
           </button>
 
           <button
-            className="btn btn-error"
+            type="button"
+            className="btn btn-sm h-10 px-4 rounded-xl btn-error font-semibold gap-1.5"
             disabled={!selectedNotes.length}
             onClick={deleteSelected}
           >
@@ -45,7 +49,7 @@ const ActionBar = ({
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
               fill="currentColor"
-              className="size-5"
+              className="w-4 h-4"
             >
               <path d="M3.375 3C2.339 3 1.5 3.84 1.5 4.875v.75c0 1.036.84 1.875 1.875 1.875h17.25c1.035 0 1.875-.84 1.875-1.875v-.75C22.5 3.839 21.66 3 20.625 3H3.375Z" />
               <path

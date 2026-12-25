@@ -8,23 +8,25 @@ export default function AddFilesToNote() {
   const [isOpen, setIsOpen] = useState(false);
   const { note } = useSelector((state) => state.notes);
   const dispatch = useDispatch();
+
   const onClose = () => {
     setIsOpen(false);
   };
 
   return (
-    <div className="p-2 pt-0">
+    <div className="shrink-0">
       <button
+        type="button"
         onClick={() => setIsOpen(true)}
-        className="btn btn-accent rounded size-full"
+        className="w-full h-10 px-3 rounded-xl bg-base-200/70 hover:bg-primary/10 border border-base-300 hover:border-primary/40 text-sm font-semibold text-base-content hover:text-primary flex items-center justify-center gap-1.5 transition-all cursor-pointer"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           viewBox="0 0 24 24"
-          strokeWidth="1.5"
+          strokeWidth={2.2}
           stroke="currentColor"
-          className="size-6"
+          className="w-4 h-4"
         >
           <path
             strokeLinecap="round"
@@ -32,14 +34,12 @@ export default function AddFilesToNote() {
             d="M12 4.5v15m7.5-7.5h-15"
           />
         </svg>
-        Add Files To Note
+        Add files
       </button>
 
       <UploadModal
         isOpen={isOpen}
-        onClose={() => {
-          onClose();
-        }}
+        onClose={onClose}
         onUpload={(formData) =>
           dispatch(addFilesToNote({ noteId: note?._id, data: formData }))
             .unwrap()

@@ -1,10 +1,8 @@
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
-
 import { clearChat, getChatMessages } from "../../redux/features/chat";
 import ChatMessages from "./ChatMessage";
 import MessageInput from "./MessageInput";
-import ChatHeader from "./ChatHeader";
 
 function ChatPage() {
   const dispatch = useDispatch();
@@ -17,15 +15,17 @@ function ChatPage() {
     }
 
     return () => dispatch(clearChat());
-  }, [id]);
+  }, [id, dispatch]);
 
   return (
-    <>
-      <div className="overflow-y-scroll h-full">
+    <div className="flex flex-col h-full min-h-0">
+      <div className="overflow-y-auto flex-1 min-h-0">
         <ChatMessages />
       </div>
-      <MessageInput />
-    </>
+      <div className="p-3 pt-2 border-t border-base-200/70 bg-base-100 shrink-0">
+        <MessageInput />
+      </div>
+    </div>
   );
 }
 

@@ -2,20 +2,21 @@ import React from "react";
 import Header from "./Header";
 import { Outlet } from "react-router";
 import { useSelector } from "react-redux";
-import Footer from "./Footer";
 
 const UserLayout = () => {
   const theme = useSelector((state) => state.theme.theme);
 
   return (
-    <div className="h-dvh w-dvw" data-theme={theme}>
+    <div
+      className="min-h-dvh w-full bg-base-200 text-base-content flex flex-col"
+      data-theme={theme}
+    >
       <header className="w-full h-16 fixed top-0 left-0 z-50">
         <Header />
       </header>
 
-      <main className="p-4 w-full pt-20 h-full">
+      <main className="flex-1 w-full pt-16 flex flex-col">
         <Outlet />
-        {/* <Footer /> */}
       </main>
     </div>
   );
